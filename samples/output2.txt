@@ -1,0 +1,16 @@
+Customer Record
+================
+
+Name: John Smith
+Email: **********************
+Phone: (*************
+SSN: ***********
+Address: 123 Main Street, Springfield, IL 62701
+Credit Card: *******************
+IP Address: *************
+Website: *******************
+
+Contact Information:
+- ********************
+- (*************
+- Passport: ***********

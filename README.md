@@ -82,11 +82,25 @@ print(cleaned_text)
 
 ```
 PIIRemoverLocal/
+├── guides/                 # User guides and tutorials
+│   ├── QUICK_START.md
+│   ├── USAGE_EXAMPLES.md
+│   ├── SILENT_OPERATION_GUIDE.md
+│   └── MULTILINGUAL_GUIDE.md
+├── deployment/             # Deployment & distribution docs
+│   ├── DISTRIBUTION_README.md
+│   ├── BUNDLED_TESSERACT_GUIDE.md
+│   ├── IMPLEMENTATION_SUMMARY.md
+│   └── FINAL_CHECKLIST.md
+├── docs/                   # Developer documentation
+│   ├── API.md
+│   ├── ARCHITECTURE.md
+│   └── README.md
 ├── pii/                    # Core detection and removal logic
 ├── parsers/                # File format parsers
 ├── writers/                # File format writers
 ├── tests/                  # Unit tests
-├── docs/                   # Developer documentation
+├── tesseract/              # Bundled OCR engine
 ├── main.py                 # CLI entry point
 ├── requirements.txt        # Python dependencies
 ├── setup.py                # Package setup
@@ -95,6 +109,21 @@ PIIRemoverLocal/
 
 ## Documentation
 
+### User Guides & Tutorials
+- **[guides/](guides/)** - User guides and tutorials
+  - [Quick Start](guides/QUICK_START.md) - Get started in 3 steps
+  - [Usage Examples](guides/USAGE_EXAMPLES.md) - Code examples and CLI usage
+  - [Silent Operation Guide](guides/SILENT_OPERATION_GUIDE.md) - Detailed silent execution
+  - [Multilingual Support](guides/MULTILINGUAL_GUIDE.md) - Hebrew, Russian, and multi-language
+
+### Deployment & Distribution
+- **[deployment/](deployment/)** - Packaging and distribution documentation
+  - [Distribution README](deployment/DISTRIBUTION_README.md) - End-user guide
+  - [Bundled Tesseract](deployment/BUNDLED_TESSERACT_GUIDE.md) - OCR bundling details
+  - [Implementation Summary](deployment/IMPLEMENTATION_SUMMARY.md) - Technical overview
+  - [Final Checklist](deployment/FINAL_CHECKLIST.md) - Quality assurance (50+ items)
+
+### Developer Documentation
 - [Developer Guide](docs/README.md) - Getting started and architecture overview
 - [API Reference](docs/API.md) - Detailed API documentation
 - [Architecture](docs/ARCHITECTURE.md) - System design and patterns
