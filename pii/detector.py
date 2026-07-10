@@ -3,6 +3,7 @@
 import re
 import os
 import sys
+import shutil
 import subprocess
 import contextlib
 import io
@@ -73,7 +74,9 @@ class PIIDetector:
         if custom_patterns:
             self.patterns.update(custom_patterns)
         self.enable_ocr = enable_ocr and HAS_OCR
-        
+        self.tesseract_path = None
+        self.tesseract_error = None
+
         # Configure Tesseract path if needed
         if self.enable_ocr:
             self._configure_tesseract()
@@ -125,60 +128,108 @@ class PIIDetector:
         return {pii_type.value: len(findings) for pii_type, findings in detections.items()}
 
     def _configure_tesseract(self) -> None:
-        """Configure Tesseract path from bundled location or environment (silent mode)."""
+        """
+        Locate a Tesseract executable and verify it actually runs before trusting it.
+
+        Just checking Path.exists() is not enough: a bundled tesseract.exe can be
+        present on disk yet fail to launch (e.g. a dependent DLL can't be resolved
+        from the PyInstaller onefile temp-extraction folder), and pytesseract
+        surfaces that failure as the generic "not installed or not in PATH" error
+        with no indication of what actually went wrong. Running `--version` against
+        every candidate up front turns that silent failure into a clear diagnosis.
+        """
         if not HAS_OCR:
-            print("[DEBUG] OCR not available (PIL/pytesseract not installed)")
             return
 
-        tesseract_path = None
         debug = os.getenv('TESSERACT_DEBUG', '').lower() == 'true'
 
-        # Priority 1: Use bundled Tesseract (check both PyInstaller and dev locations)
-        # When running as PyInstaller exe, use sys._MEIPASS
-        is_bundled = hasattr(sys, '_MEIPASS')
+        def log(msg):
+            if debug:
+                print(f"[DEBUG] {msg}", flush=True)
+
+        candidates = []
+
+        # Priority 1: Bundled Tesseract next to the PyInstaller-extracted app
+        # (sys._MEIPASS for --onefile builds; app dir for --onedir / dev runs)
         base_path = Path(getattr(sys, '_MEIPASS', Path(__file__).parent.parent))
-        bundled_path = base_path / "tesseract" / "tesseract.exe"
+        candidates.append(base_path / "tesseract" / "tesseract.exe")
 
-        if debug:
-            print(f"[DEBUG] Running bundled: {is_bundled}")
-            print(f"[DEBUG] Base path: {base_path}")
-            print(f"[DEBUG] Bundled exe path: {bundled_path}")
-            print(f"[DEBUG] Bundled path exists: {bundled_path.exists()}")
+        # Also check next to the actual exe on disk (onedir builds, or if the
+        # onefile temp extraction path differs from the exe's own location)
+        if getattr(sys, 'frozen', False):
+            exe_dir = Path(sys.executable).parent
+            candidates.append(exe_dir / "tesseract" / "tesseract.exe")
 
-        if bundled_path.exists():
-            tesseract_path = str(bundled_path)
-            # Set tessdata prefix for bundled installation
-            tessdata_prefix = base_path / "tesseract" / "tessdata"
-            if tessdata_prefix.exists():
-                os.environ['TESSDATA_PREFIX'] = str(tessdata_prefix)
-                if debug:
-                    print(f"[DEBUG] Using bundled Tesseract: {tesseract_path}")
-                    print(f"[DEBUG] TESSDATA_PREFIX: {tessdata_prefix}")
-
-        # Priority 2: Check environment variable
-        if not tesseract_path:
-            env_path = os.getenv('TESSERACT_PATH')
-            if env_path and Path(env_path).exists():
-                tesseract_path = env_path
+        # Priority 2: Explicit override via environment variable
+        env_path = os.getenv('TESSERACT_PATH')
+        if env_path:
+            candidates.append(Path(env_path))
 
         # Priority 3: Common Windows installation paths
-        if not tesseract_path:
-            common_paths = [
-                r'C:\Program Files\Tesseract-OCR\tesseract.exe',
-                r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
-            ]
-            for path in common_paths:
-                if Path(path).exists():
-                    tesseract_path = path
-                    # Set tessdata prefix for standard Windows installation
-                    tessdata = Path(path).parent / "tessdata"
-                    if tessdata.exists():
-                        os.environ['TESSDATA_PREFIX'] = str(tessdata)
-                    break
+        candidates.append(Path(r'C:\Program Files\Tesseract-OCR\tesseract.exe'))
+        candidates.append(Path(r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe'))
 
-        # Configure pytesseract with silent flags
-        if tesseract_path:
-            pytesseract.pytesseract.pytesseract_cmd = tesseract_path
+        # Priority 4: Whatever is on the system PATH
+        which_path = shutil.which('tesseract')
+        if which_path:
+            candidates.append(Path(which_path))
+
+        log(f"Candidates: {[str(c) for c in candidates]}")
+
+        for candidate in candidates:
+            try:
+                if not candidate.exists():
+                    log(f"Not found: {candidate}")
+                    continue
+            except OSError:
+                continue
+
+            tessdata = candidate.parent / "tessdata"
+
+            # Give the subprocess an env where the candidate's own directory is
+            # first on PATH, so its dependent DLLs resolve regardless of the
+            # search-order quirks of a onefile temp-extraction folder.
+            test_env = os.environ.copy()
+            test_env['PATH'] = str(candidate.parent) + os.pathsep + test_env.get('PATH', '')
+            if tessdata.exists():
+                test_env['TESSDATA_PREFIX'] = str(tessdata)
+
+            try:
+                result = subprocess.run(
+                    [str(candidate), '--version'],
+                    capture_output=True,
+                    timeout=10,
+                    creationflags=CREATE_NO_WINDOW,
+                    env=test_env,
+                    cwd=str(candidate.parent),
+                )
+                output = (result.stdout or b'') + (result.stderr or b'')
+                if result.returncode == 0 and b'tesseract' in output.lower():
+                    self.tesseract_path = str(candidate)
+                    os.environ['PATH'] = test_env['PATH']
+                    if 'TESSDATA_PREFIX' in test_env:
+                        os.environ['TESSDATA_PREFIX'] = test_env['TESSDATA_PREFIX']
+                    pytesseract.pytesseract.pytesseract_cmd = self.tesseract_path
+                    log(f"Verified working Tesseract: {self.tesseract_path}")
+                    log(f"Version output: {output.decode(errors='ignore')[:200]}")
+                    break
+                else:
+                    log(f"Candidate ran but returned unexpected output/code {result.returncode}: {candidate}")
+                    self.tesseract_error = (
+                        f"'{candidate}' exited with code {result.returncode}: "
+                        f"{output.decode(errors='ignore')[:200]}"
+                    )
+            except Exception as e:
+                log(f"Candidate failed to execute: {candidate} -> {e}")
+                self.tesseract_error = f"'{candidate}' failed to execute: {e}"
+                continue
+
+        if not self.tesseract_path:
+            self.tesseract_error = self.tesseract_error or (
+                "No Tesseract executable found in any known location "
+                f"(checked: {', '.join(str(c) for c in candidates)})"
+            )
+            log(f"FAILED to configure Tesseract: {self.tesseract_error}")
 
         # Environment variables to suppress warnings and logs
         os.environ['PYTHONWARNINGS'] = 'ignore'
@@ -199,6 +250,15 @@ class PIIDetector:
 
         if not self.enable_ocr:
             raise RuntimeError("OCR is not enabled. Install pytesseract and tesseract-ocr.")
+
+        if not self.tesseract_path:
+            raise RuntimeError(
+                "Tesseract OCR executable could not be found or could not run. "
+                f"{self.tesseract_error or 'No further details available.'} "
+                "Ensure the bundled 'tesseract' folder sits next to the application, "
+                "or install Tesseract OCR and set the TESSERACT_PATH environment "
+                "variable to its full path."
+            )
 
         if not Path(image_path).exists():
             raise FileNotFoundError(f"Image file not found: {image_path}")
@@ -257,45 +317,50 @@ class PIIDetector:
 
     def _run_tesseract_silent(self, args: List[str]) -> str:
         """Run tesseract subprocess silently without showing console windows or output."""
+        if not self.tesseract_path:
+            return ""
         try:
-            tesseract_cmd = pytesseract.pytesseract.pytesseract_cmd or 'tesseract'
             result = subprocess.run(
-                [tesseract_cmd] + args,
+                [self.tesseract_path] + args,
                 capture_output=True,
                 text=True,
                 creationflags=CREATE_NO_WINDOW,
                 timeout=10,
-                stderr=subprocess.DEVNULL,
-                stdout=subprocess.PIPE
+                cwd=str(Path(self.tesseract_path).parent),
             )
-            return result.stdout
+            return (result.stdout or "") + (result.stderr or "")
         except Exception:
             return ""
 
+    def _tessdata_dir(self) -> Optional[Path]:
+        """Directory containing .traineddata files for the configured Tesseract."""
+        if not self.tesseract_path:
+            return None
+        tessdata = Path(self.tesseract_path).parent / "tessdata"
+        return tessdata if tessdata.exists() else None
+
     def supports_hebrew(self) -> bool:
         """Check if Hebrew language support is available (silently)."""
-        if not self.enable_ocr:
+        if not self.enable_ocr or not self.tesseract_path:
             return False
         try:
             output = self._run_tesseract_silent(['--list-langs'])
             if 'heb' in output:
                 return True
-            # Fallback: check for bundled tessdata file
-            bundled_path = Path(__file__).parent.parent / "tesseract" / "tessdata" / "heb.traineddata"
-            return bundled_path.exists()
+            tessdata = self._tessdata_dir()
+            return bool(tessdata and (tessdata / "heb.traineddata").exists())
         except Exception:
             return False
 
     def supports_russian(self) -> bool:
         """Check if Russian language support is available (silently)."""
-        if not self.enable_ocr:
+        if not self.enable_ocr or not self.tesseract_path:
             return False
         try:
             output = self._run_tesseract_silent(['--list-langs'])
             if 'rus' in output:
                 return True
-            # Fallback: check for bundled tessdata file
-            bundled_path = Path(__file__).parent.parent / "tesseract" / "tessdata" / "rus.traineddata"
-            return bundled_path.exists()
+            tessdata = self._tessdata_dir()
+            return bool(tessdata and (tessdata / "rus.traineddata").exists())
         except Exception:
             return False
