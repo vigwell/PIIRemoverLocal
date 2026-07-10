@@ -33,9 +33,9 @@ MinVersion=0,6.1
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIconTask}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "quicklaunchicon"; Description: "{cm:CreateQuickLaunchIconTask}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked, skipifsolutionexists
-Name: "startmenu"; Description: "Create Start Menu shortcuts"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checked
+Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked
+Name: "quicklaunchicon"; Description: "Create a Quick Launch icon"; Flags: unchecked
+Name: "startmenu"; Description: "Create Start Menu shortcuts"
 
 [Files]
 ; Copy executable files

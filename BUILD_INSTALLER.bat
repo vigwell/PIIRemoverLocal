@@ -5,9 +5,9 @@ REM This script automatically builds the MSI-style installer
 setlocal enabledelayedexpansion
 
 echo.
-echo ╔══════════════════════════════════════════════════════════════╗
-echo ║          PIIRemover Installer Builder                       ║
-echo ╚══════════════════════════════════════════════════════════════╝
+echo ====================================================================
+echo          PIIRemover Installer Builder
+echo ====================================================================
 echo.
 
 REM Get current directory
@@ -22,9 +22,9 @@ set INNO_PATH=C:\Program Files (x86)\Inno Setup 6
 set INNO_EXE=%INNO_PATH%\iscc.exe
 
 if not exist "%INNO_EXE%" (
-    echo ╔══════════════════════════════════════════════════════════════╗
-    echo ║  Inno Setup Not Found - Installation Required              ║
-    echo ╚══════════════════════════════════════════════════════════════╝
+    echo ====================================================================
+    echo  Inno Setup Not Found - Installation Required
+    echo ====================================================================
     echo.
     echo Inno Setup is needed to build the installer.
     echo.
@@ -41,7 +41,7 @@ if not exist "%INNO_EXE%" (
     exit /b 1
 )
 
-echo ✓ Inno Setup found at: %INNO_PATH%
+echo [OK] Inno Setup found at: %INNO_PATH%
 echo.
 
 REM Check if PIIRemover.iss exists
@@ -49,14 +49,14 @@ echo [2/4] Checking installer script...
 echo.
 
 if not exist "PIIRemover.iss" (
-    echo ✗ Error: PIIRemover.iss not found!
+    echo [ERROR] Error: PIIRemover.iss not found!
     echo.
     echo This file should be in: %SCRIPT_DIR%
     pause
     exit /b 1
 )
 
-echo ✓ PIIRemover.iss found
+echo [OK] PIIRemover.iss found
 echo.
 
 REM Check if executables exist
@@ -64,25 +64,25 @@ echo [3/4] Checking executables...
 echo.
 
 if not exist "dist\PIIRemover.exe" (
-    echo ✗ Error: dist\PIIRemover.exe not found!
+    echo [ERROR] Error: dist\PIIRemover.exe not found!
     pause
     exit /b 1
 )
-echo ✓ PIIRemover.exe found
+echo [OK] PIIRemover.exe found
 
 if not exist "dist\pii-remover-cli.exe" (
-    echo ✗ Error: dist\pii-remover-cli.exe not found!
+    echo [ERROR] Error: dist\pii-remover-cli.exe not found!
     pause
     exit /b 1
 )
-echo ✓ pii-remover-cli.exe found
+echo [OK] pii-remover-cli.exe found
 
 if not exist "dist\tesseract\tesseract.exe" (
-    echo ✗ Error: dist\tesseract\tesseract.exe not found!
+    echo [ERROR] Error: dist\tesseract\tesseract.exe not found!
     pause
     exit /b 1
 )
-echo ✓ Tesseract OCR found
+echo [OK] Tesseract OCR found
 echo.
 
 REM Create output directory
@@ -91,7 +91,7 @@ echo.
 
 if not exist "dist\installer" (
     mkdir "dist\installer"
-    echo ✓ Created dist\installer folder
+    echo [OK] Created dist\installer folder
 )
 
 echo.
@@ -103,9 +103,9 @@ REM Compile the installer
 
 if %ERRORLEVEL% EQU 0 (
     echo.
-    echo ╔══════════════════════════════════════════════════════════════╗
-    echo ║                   ✓ BUILD SUCCESSFUL!                       ║
-    echo ╚══════════════════════════════════════════════════════════════╝
+    echo ====================================================================
+    echo                   BUILD SUCCESSFUL!
+    echo ====================================================================
     echo.
     echo Installer created:
     echo   dist\installer\PIIRemover-Setup-v1.0.0.exe
@@ -124,9 +124,9 @@ if %ERRORLEVEL% EQU 0 (
     echo.
 ) else (
     echo.
-    echo ╔══════════════════════════════════════════════════════════════╗
-    echo ║                   ✗ BUILD FAILED                            ║
-    echo ╚══════════════════════════════════════════════════════════════╝
+    echo ====================================================================
+    echo                   BUILD FAILED
+    echo ====================================================================
     echo.
     echo Check the error messages above.
     echo Common issues:
