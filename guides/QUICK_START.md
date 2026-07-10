@@ -1,194 +1,230 @@
-# Quick Start Guide - Bundle Complete
+# PIIRemover - Quick Start Guide (Executable Version)
 
-## ✅ Your Application is Ready!
+## ⚡ For Users: No Installation Needed!
 
-Your PIIRemover application now includes **everything needed** - no external dependencies required.
+You have a standalone executable - just run it directly. **No Python, no setup, no dependencies.**
 
-## 📦 What You Have
+---
 
+## 🚀 Getting Started (3 Steps)
+
+### Step 1: Download
+- Download the `PIIRemover.exe` file
+- No installation needed - it's a complete, self-contained application
+
+### Step 2: Run It
+**Option A - GUI (Recommended for beginners):**
 ```
-tesseract/                  ← Complete bundled OCR
-├── tesseract.exe          (runs OCR)
-├── ~60 DLL files          (dependencies)
-└── tessdata/
-    ├── eng.traineddata    (English)
-    ├── heb.traineddata    (Hebrew) ✓
-    ├── rus.traineddata    (Russian) ✓
-    └── osd.traineddata    (Detection)
-```
-
-## 🚀 How Your Users Will Use It
-
-### Step 1: Extract
-```
-User downloads PIIRemover.zip
-↓
-Extract to folder
+Double-click PIIRemover.exe
 ```
 
-### Step 2: Install Dependencies
-```bash
-pip install -r requirements.txt
+**Option B - Command Line (for automation):**
+```cmd
+PIIRemover.exe yourfile.txt --detect-only
+PIIRemover.exe yourfile.txt -o cleaned.txt -s asterisk
 ```
 
-### Step 3: Use
-```bash
-# Process text
-python main.py document.txt -d
+### Step 3: Done!
+That's it! Everything works. No Python, no pip, no setup.
 
-# Process image with OCR
-python main.py photo.png -d
+---
 
-# Remove PII
-python main.py input.txt -o output.txt -s asterisk
+## 🎯 Using the GUI
+
+1. **Click "📂 Open File"** → Select a text or image file
+2. **Click "🔍 Detect PII"** → See what sensitive data was found
+3. **Choose Masking:**
+   - `****` (Asterisk - hide completely)
+   - `####` (Hash - hide completely)
+   - `PA***L` (Partial - show first/last letters)
+4. **Click "✂️ Remove PII"** → Apply masking
+5. **Click "💾 Save"** → Save cleaned file
+
+---
+
+## 💻 Command Line Examples
+
+### Detect PII
+```cmd
+PIIRemover.exe document.txt --detect-only
+```
+Shows all PII found, with positions.
+
+### Remove PII (Asterisk)
+```cmd
+PIIRemover.exe document.txt -o cleaned.txt -s asterisk
 ```
 
-**That's it! No Tesseract installation needed.**
-
-## 📋 Key Features
-
-✅ **Text Processing**
-- Detect PII in text files
-- Support for English, Hebrew, Russian
-- Fast processing (~50ms)
-
-✅ **Image Processing** 
-- OCR extraction from images
-- Multi-language detection
-- Automatic language detection
-
-✅ **Masking Strategies**
-- Asterisk: `123***789`
-- Hash: `5e99761fbee...` 
-- Partial: Show positions
-
-## 🧪 Test It Now
-
-```bash
-# Test with Hebrew sample
-python main.py hebrew_sample_input.txt -d
-
-# Should show:
-# - Hebrew ID numbers
-# - Phone numbers
-# - Email addresses
-# - Credit cards
-# - Bank accounts
+### Remove PII (Hash)
+```cmd
+PIIRemover.exe document.txt -o cleaned.txt -s hash
 ```
 
-## 💡 For End Users
-
-Share this simple guide:
-
-```
-═══════════════════════════════════════════
-         PIIRemover - Quick Start
-═══════════════════════════════════════════
-
-1. Extract the folder
-
-2. Install Python packages:
-   pip install -r requirements.txt
-
-3. Use it:
-   python main.py your_file.txt -d
-
-   No Tesseract installation needed!
-═══════════════════════════════════════════
+### Remove PII (Partial)
+```cmd
+PIIRemover.exe document.txt -o cleaned.txt -s partial
 ```
 
-## 📚 Documentation
-
-- **DISTRIBUTION_README.md** - Full user guide
-- **USAGE_EXAMPLES.md** - Code examples
-- **BUNDLED_TESSERACT_GUIDE.md** - Technical details
-
-## 🎯 Distribution Options
-
-### Option A: Simple Folder Copy
-```powershell
-# Just copy and share the folder
-# Users extract and run
+### OCR from Image
+```cmd
+PIIRemover.exe scan.png -o text.txt
 ```
 
-### Option B: ZIP Archive
-```powershell
-# Compress and share
-Compress-Archive -Path PIIRemover -DestinationPath PIIRemover.zip
+### Silent Mode (no status messages)
+```cmd
+PIIRemover.exe file.txt --quiet -o output.txt
 ```
 
-### Option C: Standalone EXE (Advanced)
-```bash
-pip install pyinstaller
-pyinstaller --onedir --add-data "tesseract:tesseract" main.py
+---
+
+## 🔍 What Gets Detected?
+
+✓ Email addresses  
+✓ Phone numbers  
+✓ Social Security Numbers (SSN)  
+✓ Credit card numbers  
+✓ IP addresses  
+✓ URLs  
+✓ Passport numbers  
+✓ Bank account numbers  
+✓ Hebrew ID numbers  
+✓ Russian ID numbers  
+✓ Custom patterns (you can add more)  
+
+---
+
+## 🖼️ Image Processing
+
+The exe includes **Tesseract OCR** for extracting text from images:
+
+```cmd
+REM Extract text from image with English
+PIIRemover.exe image.jpg -o output.txt
+
+REM Extract text with Hebrew
+PIIRemover.exe image.jpg -l eng,heb -o output.txt
+
+REM Extract text with Russian
+PIIRemover.exe image.jpg -l eng,rus -o output.txt
 ```
 
-## ✨ What Makes This Special
+Supported languages:
+- 🇬🇧 English (eng)
+- 🇮🇱 Hebrew (heb)
+- 🇷🇺 Russian (rus)
 
-🎁 **Users get:**
-- Everything in one package
-- No installation hassles
-- No PATH configuration
-- No admin rights needed
-- Just works immediately
+---
 
-🔧 **Developers get:**
-- Professional OCR engine
-- Multi-language support
-- Extensible architecture
-- Full source code
-- Complete documentation
+## ⚙️ All Options
 
-## 🎓 User FAQ
+```
+PIIRemover.exe [-h] [-o OUTPUT] [-s {asterisk,hash,partial}] [-d] [-l LANGUAGES] [--no-ocr] [-q] input_file
 
-**Q: Do I need to install Tesseract?**  
-A: No! Everything is included.
+positional arguments:
+  input_file              Input file (text or image)
 
-**Q: What languages are supported?**  
-A: English, Hebrew, Russian (by default). You can add more.
-
-**Q: Can I use this on Mac/Linux?**  
-A: The Python code works everywhere, DLL handling needs adjustment.
-
-**Q: How much disk space?**  
-A: ~120 MB total (including all language data).
-
-**Q: Is this production-ready?**  
-A: Yes! Fully tested and documented.
-
-## 🚀 Next Steps
-
-1. **Test**: `python main.py hebrew_sample_input.txt -d` ✓
-2. **Verify**: Check FINAL_CHECKLIST.md ✓
-3. **Distribute**: Share the folder as-is ✓
-4. **Support**: Direct users to DISTRIBUTION_README.md ✓
-
-## 📞 Quick Commands
-
-```bash
-# Detect PII (show findings)
-python main.py file.txt -d
-
-# Remove PII (create cleaned file)
-python main.py file.txt -o output.txt
-
-# Specify strategy
-python main.py file.txt -s hash -o output.txt
-
-# Process image
-python main.py image.png -d
-
-# Specific languages
-python main.py file.png -l eng,heb,rus
+optional arguments:
+  -h, --help              Show help
+  -o, --output            Output file
+  -s, --strategy          Masking: asterisk, hash, partial (default: asterisk)
+  -d, --detect-only       Only detect, don't remove
+  -l, --languages         OCR languages: eng,heb,rus (default: eng,heb,rus)
+  --no-ocr                Disable OCR for images
+  -q, --quiet             Silent mode - no status messages
 ```
 
-## ✅ Status
+---
 
-- [x] Tesseract bundled
-- [x] Language data included  
-- [x] Code updated
-- [x] Tested and verified
-- [x] Documentation complete
-- [x] Ready for distribution
+## 🔒 Privacy & Security
 
-**You're all set! Deploy with confidence! 🎉**
+- ✅ **Completely Offline** - No internet connection needed
+- ✅ **All Local** - Processing happens on your computer only
+- ✅ **No Cloud** - Nothing is sent anywhere
+- ✅ **No Tracking** - No analytics or telemetry
+- ✅ **No Installation** - No registry changes, no system modifications
+
+---
+
+## ❓ Troubleshooting
+
+### "File not found"
+Make sure you provide the correct file path:
+```cmd
+REM Full path
+PIIRemover.exe C:\Users\YourName\Documents\file.txt
+
+REM Relative path
+PIIRemover.exe .\file.txt
+```
+
+### "No text extracted from image"
+- Image might be empty or text too small
+- Try increasing DPI if scanning
+- Make sure image is clear and readable
+
+### "No PII detected"
+- File might not contain PII
+- Try the example files included in the package
+- Check that you're using the right language
+
+---
+
+## 📚 Examples
+
+### Example 1: Clean Customer Database
+```cmd
+REM Detect what PII is in the file
+PIIRemover.exe customers.txt --detect-only
+
+REM Remove it with asterisk masking
+PIIRemover.exe customers.txt -o customers_clean.txt -s asterisk
+```
+
+### Example 2: Process Scan
+```cmd
+REM Extract text from scanned document
+PIIRemover.exe scanned_form.jpg -o extracted.txt
+
+REM Then remove PII from extracted text
+PIIRemover.exe extracted.txt -o clean.txt -s partial
+```
+
+### Example 3: Batch Process
+```cmd
+REM Create a batch script (save as process.bat)
+@echo off
+for %%f in (*.txt) do PIIRemover.exe "%%f" -o "clean_%%f" -s asterisk
+```
+
+Then double-click `process.bat` to clean all .txt files.
+
+---
+
+## 🎯 Tips & Best Practices
+
+1. **Always backup original files** before processing
+2. **Test on sample data first** - try the strategy on a small file
+3. **Verify output** - check the cleaned file makes sense
+4. **Use partial masking** for PII that needs partial visibility (like SSN last 4)
+5. **Use asterisk or hash** for completely hiding sensitive data
+
+---
+
+## 📞 Support
+
+For issues or questions:
+- Check the included documentation files
+- Read the detailed guides in the package
+- Refer to the examples provided
+
+---
+
+## ✅ That's It!
+
+You now have a powerful PII detection and removal tool that works instantly. Just run it and go!
+
+**No Python. No setup. No dependencies. Just click and work.**
+
+---
+
+*PIIRemover - Copyright © 2026 | Licensed under MIT License*
