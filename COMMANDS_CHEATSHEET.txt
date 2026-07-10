@@ -1,0 +1,241 @@
+╔════════════════════════════════════════════════════════════════════════╗
+║                    BUILD COMMANDS CHEAT SHEET                          ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+LOCATION: C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+
+═══════════════════════════════════════════════════════════════════════════
+
+1. BUILD EXECUTABLES (GUI + CLI + DEBUG)
+───────────────────────────────────────────────────────────────────────────
+
+  OPTION A: Quick (Recommended)
+  ───────────────────────────────────────────────────────────────────────
+    cd C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+    .\scripts\BUILD_EXE.bat
+
+  OPTION B: PowerShell
+  ───────────────────────────────────────────────────────────────────────
+    cd C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+    powershell -ExecutionPolicy Bypass -File "scripts\BUILD_EXE.ps1"
+
+  OUTPUT:
+  ───────────────────────────────────────────────────────────────────────
+    ✓ dist\PIIRemover.exe (128 MB) - GUI with splash screen
+    ✓ dist\pii-remover-cli.exe (123 MB) - Command-line tool
+    ✓ dist\PIIRemover-DEBUG.exe (128 MB) - Debug with console
+    ✓ dist\tesseract\ - OCR engine (107 MB)
+
+═══════════════════════════════════════════════════════════════════════════
+
+2. BUILD INSTALLER (MSI)
+───────────────────────────────────────────────────────────────────────────
+
+  OPTION A: Quick (Recommended)
+  ───────────────────────────────────────────────────────────────────────
+    cd C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+    .\scripts\BUILD_INSTALLER.bat
+
+  OPTION B: PowerShell
+  ───────────────────────────────────────────────────────────────────────
+    cd C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+    powershell -ExecutionPolicy Bypass -File "scripts\BUILD_INSTALLER.ps1"
+
+  OUTPUT:
+  ───────────────────────────────────────────────────────────────────────
+    ✓ dist\installer\PIIRemover-Setup-v1.0.0.exe (282 MB)
+    Ready for distribution!
+
+═══════════════════════════════════════════════════════════════════════════
+
+3. BUILD EVERYTHING (EXE + INSTALLER)
+───────────────────────────────────────────────────────────────────────────
+
+  Step 1: Build exe
+  ───────────────────────────────────────────────────────────────────────
+    .\scripts\BUILD_EXE.bat
+
+  Step 2: Build installer
+  ───────────────────────────────────────────────────────────────────────
+    .\scripts\BUILD_INSTALLER.bat
+
+  Or create BUILD_ALL.bat:
+  ───────────────────────────────────────────────────────────────────────
+    @echo off
+    call scripts\BUILD_EXE.bat
+    call scripts\BUILD_INSTALLER.bat
+    echo All builds complete!
+
+═══════════════════════════════════════════════════════════════════════════
+
+4. MANUAL BUILD (Direct PyInstaller Commands)
+───────────────────────────────────────────────────────────────────────────
+
+  Install PyInstaller:
+  ───────────────────────────────────────────────────────────────────────
+    pip install --upgrade pyinstaller
+
+  Clean previous builds:
+  ───────────────────────────────────────────────────────────────────────
+    rmdir /s /q build
+    rmdir /s /q dist
+
+  Build GUI (with splash screen):
+  ───────────────────────────────────────────────────────────────────────
+    python -m PyInstaller --onefile --windowed --name PIIRemover `
+        --add-data "tesseract;tesseract" `
+        --collect-all chardet --collect-all PIL --collect-all pytesseract `
+        --collect-all tkinter `
+        --hidden-import=chardet --hidden-import=pytesseract `
+        --hidden-import=PIL --hidden-import=tkinter launcher.py
+
+  Build CLI:
+  ───────────────────────────────────────────────────────────────────────
+    python -m PyInstaller --onefile --windowed --name pii-remover-cli `
+        --add-data "tesseract;tesseract" `
+        --collect-all chardet --collect-all PIL --collect-all pytesseract `
+        --hidden-import=chardet --hidden-import=pytesseract main.py
+
+  Build Debug (with console):
+  ───────────────────────────────────────────────────────────────────────
+    python -m PyInstaller --onefile --console --name PIIRemover-DEBUG `
+        --add-data "tesseract;tesseract" `
+        --collect-all chardet --collect-all PIL --collect-all pytesseract `
+        --collect-all tkinter `
+        --hidden-import=chardet --hidden-import=pytesseract `
+        --hidden-import=PIL --hidden-import=tkinter launcher.py
+
+  Copy Tesseract:
+  ───────────────────────────────────────────────────────────────────────
+    xcopy /E /I /Y "tesseract" "dist\tesseract"
+
+  Build Installer (Inno Setup):
+  ───────────────────────────────────────────────────────────────────────
+    "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "PIIRemover.iss"
+
+═══════════════════════════════════════════════════════════════════════════
+
+5. TEST YOUR BUILDS
+───────────────────────────────────────────────────────────────────────────
+
+  Test GUI:
+  ───────────────────────────────────────────────────────────────────────
+    .\dist\PIIRemover.exe
+
+  Test CLI:
+  ───────────────────────────────────────────────────────────────────────
+    .\dist\pii-remover-cli.exe .\samples\sample_input.txt --detect-only
+
+  Test Debug (with detailed output):
+  ───────────────────────────────────────────────────────────────────────
+    $env:TESSERACT_DEBUG = 'true'
+    .\dist\PIIRemover-DEBUG.exe
+
+  Test Installer:
+  ───────────────────────────────────────────────────────────────────────
+    .\dist\installer\PIIRemover-Setup-v1.0.0.exe
+
+═══════════════════════════════════════════════════════════════════════════
+
+6. VERIFY BUILD SUCCESS
+───────────────────────────────────────────────────────────────────────────
+
+  PowerShell:
+  ───────────────────────────────────────────────────────────────────────
+    Test-Path ".\dist\PIIRemover.exe"           # Should be True
+    Test-Path ".\dist\pii-remover-cli.exe"      # Should be True
+    Test-Path ".\dist\tesseract\tesseract.exe"  # Should be True
+    Test-Path ".\dist\installer\*.exe"          # Should be True
+
+  Command Prompt:
+  ───────────────────────────────────────────────────────────────────────
+    if exist "dist\PIIRemover.exe" echo OK
+    if exist "dist\pii-remover-cli.exe" echo OK
+    if exist "dist\tesseract\tesseract.exe" echo OK
+
+═══════════════════════════════════════════════════════════════════════════
+
+7. ENVIRONMENT VARIABLES (Optional)
+───────────────────────────────────────────────────────────────────────────
+
+  Enable debug output:
+  ───────────────────────────────────────────────────────────────────────
+    $env:TESSERACT_DEBUG = 'true'
+
+  Clear debug output:
+  ───────────────────────────────────────────────────────────────────────
+    $env:TESSERACT_DEBUG = ''
+
+  Set Python location (if needed):
+  ───────────────────────────────────────────────────────────────────────
+    $env:PYTHON = "C:\Users\VigenS\AppData\Local\Programs\Python\Python311\python.exe"
+
+═══════════════════════════════════════════════════════════════════════════
+
+8. TROUBLESHOOTING
+───────────────────────────────────────────────────────────────────────────
+
+  PyInstaller not found:
+  → Install: pip install --upgrade pyinstaller
+
+  Tesseract not found in exe:
+  → Ensure: xcopy /E /I /Y "tesseract" "dist\tesseract"
+
+  Inno Setup not found:
+  → Install from: https://jrsoftware.org/isdl.php
+
+  Build takes long time:
+  → Normal (2-5 min) - bundling 100+ modules
+
+  Exe won't start:
+  → Use DEBUG version to see errors: PIIRemover-DEBUG.exe
+
+  Installer fails:
+  → Run as Administrator
+  → Check disk space (need 500+ MB)
+  → Disable antivirus temporarily
+
+═══════════════════════════════════════════════════════════════════════════
+
+9. QUICK START
+───────────────────────────────────────────────────────────────────────────
+
+  1. Open PowerShell
+  2. cd C:\Users\vigens\Documents\GitHub\PIIRemoverLocal
+  3. .\scripts\BUILD_EXE.bat
+  4. .\scripts\BUILD_INSTALLER.bat
+  5. Done! Check dist\installer\PIIRemover-Setup-v1.0.0.exe
+
+═══════════════════════════════════════════════════════════════════════════
+
+10. FILE LOCATIONS
+───────────────────────────────────────────────────────────────────────────
+
+  Build Scripts:
+    scripts\BUILD_EXE.bat
+    scripts\BUILD_EXE.ps1
+    scripts\BUILD_INSTALLER.bat
+    scripts\BUILD_INSTALLER.ps1
+
+  Configuration:
+    launcher.py (GUI entry point with splash)
+    main.py (CLI entry point)
+    PIIRemover.iss (Installer config)
+
+  Output:
+    dist\PIIRemover.exe
+    dist\pii-remover-cli.exe
+    dist\PIIRemover-DEBUG.exe
+    dist\tesseract\
+    dist\installer\PIIRemover-Setup-v1.0.0.exe
+
+  Source Code:
+    pii\detector.py (PII detection logic)
+    pii\remover.py (PII removal logic)
+    ui_app.py (GUI interface)
+
+═══════════════════════════════════════════════════════════════════════════
+
+For detailed information, see: BUILD_GUIDE.md
+
+═══════════════════════════════════════════════════════════════════════════
