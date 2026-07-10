@@ -1,55 +1,66 @@
 @echo off
-REM Installation script for PIIRemover with Hebrew and Russian support on Windows
+REM PIIRemover Installation Batch File
+REM This script sets up PIIRemover for easy access
+
+setlocal enabledelayedexpansion
 
 echo.
-echo ==========================================
-echo PIIRemover Multi-Language Setup (Windows)
-echo ==========================================
+echo =====================================================
+echo     PIIRemover Installation
+echo =====================================================
 echo.
 
-REM Check Python
-echo Checking Python installation...
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo Error: Python not found!
-    echo Please install Python from https://www.python.org/
+REM Get the current directory
+set INSTALL_DIR=%~dp0
+
+echo Installation Location: %INSTALL_DIR%
+echo.
+
+REM Create shortcuts on Desktop
+set DESKTOP=%USERPROFILE%\Desktop
+
+REM Create shortcut for GUI version
+echo Creating Desktop shortcut...
+
+if exist "%INSTALL_DIR%dist\PIIRemover.exe" (
+    powershell -NoProfile -Command ^
+        "$WshShell = New-Object -ComObject WScript.Shell; " ^
+        "$Shortcut = $WshShell.CreateShortcut('%DESKTOP%\PIIRemover.lnk'); " ^
+        "$Shortcut.TargetPath = '%INSTALL_DIR%dist\PIIRemover.exe'; " ^
+        "$Shortcut.WorkingDirectory = '%INSTALL_DIR%dist'; " ^
+        "$Shortcut.Description = 'PII Remover - GUI Application'; " ^
+        "$Shortcut.Save()"
+
+    echo ✓ Created: PIIRemover.lnk on Desktop
+) else (
+    echo ✗ PIIRemover.exe not found!
     pause
     exit /b 1
 )
 
-REM Install dependencies
-echo.
-echo Installing Python dependencies...
-pip install -r requirements.txt
+REM Create shortcut for CLI version (optional)
+if exist "%INSTALL_DIR%dist\pii-remover-cli.exe" (
+    powershell -NoProfile -Command ^
+        "$WshShell = New-Object -ComObject WScript.Shell; " ^
+        "$Shortcut = $WshShell.CreateShortcut('%DESKTOP%\PIIRemover CLI.lnk'); " ^
+        "$Shortcut.TargetPath = '%INSTALL_DIR%dist\pii-remover-cli.exe'; " ^
+        "$Shortcut.WorkingDirectory = '%INSTALL_DIR%dist'; " ^
+        "$Shortcut.Description = 'PII Remover - Command Line'; " ^
+        "$Shortcut.Save()"
+
+    echo ✓ Created: PIIRemover CLI.lnk on Desktop
+)
 
 echo.
-echo ==========================================
-echo Next Steps:
-echo ==========================================
+echo =====================================================
+echo     Installation Complete!
+echo =====================================================
 echo.
-echo 1. Install Tesseract OCR:
+echo You can now:
+echo   1. Double-click "PIIRemover" on your desktop
+echo   2. Open a file to process
+echo   3. Detect and remove PII
 echo.
-echo    Option A - Using Installer (Recommended):
-echo    - Download from: https://github.com/UB-Mannheim/tesseract/wiki
-echo    - Run: tesseract-ocr-w64-setup-v5.x.x.exe
-echo    - During installation, select:
-echo      * English (eng)
-echo      * Hebrew (heb)
-echo      * Russian (rus)
-echo.
-echo    Option B - Using Chocolatey:
-echo    - Run: choco install tesseract --params="/LangCodes:eng+heb+rus"
-echo.
-echo 2. Verify Tesseract installation:
-echo    - Open PowerShell/Command Prompt
-echo    - Run: tesseract --version
-echo    - Run: tesseract --list-langs
-echo    - Verify output includes: eng, heb, rus
-echo.
-echo 3. Test the installation:
-echo    - Text file: python main.py hebrew_sample_input.txt -d
-echo    - Image file: python main.py document.png -d
-echo.
-echo ==========================================
+echo No other setup needed - everything is included!
 echo.
 pause
