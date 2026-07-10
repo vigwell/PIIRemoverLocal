@@ -157,7 +157,7 @@ if ($Clean -or (Test-Path "build") -or (Test-Path "dist")) {
 Write-Host "[7/8] Building CLI executable..." -ForegroundColor Cyan
 Invoke-Python @(
     "-m", "PyInstaller",
-    "--onefile",
+    "--onedir",
     "--windowed",
     "--name", "pii-remover-cli",
     "--add-data", "tesseract;tesseract",
@@ -187,7 +187,7 @@ if (Test-Path "dist\pii-remover-cli.exe") {
 Write-Host "[8/8] Building GUI executable..." -ForegroundColor Cyan
 Invoke-Python @(
     "-m", "PyInstaller",
-    "--onefile",
+    "--onedir",
     "--windowed",
     "--name", "PIIRemover",
     "--add-data", "tesseract;tesseract",
@@ -231,16 +231,16 @@ Write-Host ""
 
 $buildOk = $true
 
-if (Test-Path "dist\PIIRemover.exe") {
-    $guiSize = [math]::Round((Get-Item "dist\PIIRemover.exe").Length / 1MB, 1)
+if (Test-Path "dist\PIIRemover\PIIRemover.exe") {
+    $guiSize = [math]::Round((Get-Item "dist\PIIRemover\PIIRemover.exe").Length / 1MB, 1)
     Write-Host "[OK] PIIRemover.exe created ($guiSize MB)" -ForegroundColor Green
 } else {
     Write-Host "[ERROR] PIIRemover.exe not created!" -ForegroundColor Red
     $buildOk = $false
 }
 
-if (Test-Path "dist\pii-remover-cli.exe") {
-    $cliSize = [math]::Round((Get-Item "dist\pii-remover-cli.exe").Length / 1MB, 1)
+if (Test-Path "dist\pii-remover-cli\pii-remover-cli.exe") {
+    $cliSize = [math]::Round((Get-Item "dist\pii-remover-cli\pii-remover-cli.exe").Length / 1MB, 1)
     Write-Host "[OK] pii-remover-cli.exe created ($cliSize MB)" -ForegroundColor Green
 } else {
     Write-Host "[ERROR] pii-remover-cli.exe not created!" -ForegroundColor Red

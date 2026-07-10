@@ -65,7 +65,7 @@ class PIIDetector:
     def __init__(self, custom_patterns: Dict[str, str] = None, enable_ocr: bool = True):
         """
         Initialize detector with optional custom patterns.
-        
+
         Args:
             custom_patterns: Custom regex patterns to add
             enable_ocr: Enable OCR for image files (requires Tesseract installation)
