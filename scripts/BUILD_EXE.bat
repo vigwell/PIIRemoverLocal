@@ -20,22 +20,118 @@ if not exist "tesseract" (
     exit /b 1
 )
 
-REM Check for Python
-where python >nul 2>nul
-if %errorlevel% neq 0 (
+REM ---------------------------------------------------------------------
+REM Locate a working Python interpreter.
+REM "python" is frequently NOT on PATH even when Python is installed (the
+REM py.exe launcher or a direct install path may be all that's available),
+REM so try several fallbacks instead of failing on the first miss.
+REM Set PYTHON_EXE beforehand to force a specific interpreter.
+REM ---------------------------------------------------------------------
+echo [1/6] Locating Python...
+echo.
+
+set PYTHON_CMD=
+
+if defined PYTHON_EXE (
+    "%PYTHON_EXE%" --version >nul 2>nul
+    if !errorlevel! equ 0 set PYTHON_CMD="%PYTHON_EXE%"
+)
+
+if not defined PYTHON_CMD (
+    py -3 --version >nul 2>nul
+    if !errorlevel! equ 0 set PYTHON_CMD=py -3
+)
+
+if not defined PYTHON_CMD (
+    python --version >nul 2>nul
+    if !errorlevel! equ 0 set PYTHON_CMD=python
+)
+
+if not defined PYTHON_CMD (
+    for %%P in (
+        "%LocalAppData%\Programs\Python\Python313\python.exe"
+        "%LocalAppData%\Programs\Python\Python312\python.exe"
+        "%LocalAppData%\Programs\Python\Python311\python.exe"
+        "%LocalAppData%\Programs\Python\Python310\python.exe"
+        "%LocalAppData%\Programs\Python\Python39\python.exe"
+        "%LocalAppData%\Programs\Python\Python38\python.exe"
+        "C:\Python313\python.exe"
+        "C:\Python312\python.exe"
+        "C:\Python311\python.exe"
+        "C:\Python310\python.exe"
+    ) do (
+        if not defined PYTHON_CMD (
+            if exist %%P (
+                set PYTHON_CMD="%%~P"
+            )
+        )
+    )
+)
+
+if not defined PYTHON_CMD (
     echo [ERROR] Python not found!
-    echo Please install Python 3.8+ and add to PATH
+    echo.
+    echo Tried: py -3 / python / common install locations under
+    echo   %%LocalAppData%%\Programs\Python\Python3xx\python.exe
+    echo.
+    echo Fix options:
+    echo   1. Install Python 3.8+ from https://python.org and check
+    echo      "Add python.exe to PATH" during setup, OR
+    echo   2. Set PYTHON_EXE to your python.exe before running this script:
+    echo        set PYTHON_EXE=C:\path\to\python.exe
+    echo        scripts\BUILD_EXE.bat
     pause
     exit /b 1
 )
 
-echo [OK] Python found
+echo [OK] Using Python: %PYTHON_CMD%
+%PYTHON_CMD% --version
 echo [OK] Tesseract folder found
 
-REM Install PyInstaller if needed
+REM Install project dependencies + PyInstaller.
+REM Done unconditionally: whichever interpreter was found above may be a
+REM different install than the one used last time (e.g. "py -3" resolving
+REM to a newer default Python), so it can't be assumed to already have
+REM pandas/PIL/pytesseract/chardet/etc. installed.
 echo.
+echo Installing project dependencies...
+%PYTHON_CMD% -m pip install --upgrade -r requirements.txt
+if %errorlevel% neq 0 (
+    echo [ERROR] Failed to install requirements.txt dependencies!
+    pause
+    exit /b 1
+)
+
 echo Installing/updating PyInstaller...
-pip install --upgrade pyinstaller >nul 2>nul
+%PYTHON_CMD% -m pip install --upgrade pyinstaller
+if %errorlevel% neq 0 (
+    echo [ERROR] Failed to install PyInstaller!
+    pause
+    exit /b 1
+)
+
+REM tkinter ships with the Python interpreter itself (not pip-installable),
+REM so verify it's actually present before spending minutes on a build that
+REM can only produce a CLI fallback instead of the GUI.
+echo.
+echo Verifying required modules import correctly...
+%PYTHON_CMD% -c "import PIL, pytesseract, chardet, pandas, numpy" 2>nul
+if %errorlevel% neq 0 (
+    echo [ERROR] One or more required packages failed to import after install!
+    echo Run this to see the actual error:
+    echo   %PYTHON_CMD% -c "import PIL, pytesseract, chardet, pandas, numpy"
+    pause
+    exit /b 1
+)
+%PYTHON_CMD% -c "import tkinter" 2>nul
+if %errorlevel% neq 0 (
+    echo [WARNING] tkinter is not available for this Python interpreter.
+    echo The GUI exe will fall back to CLI mode at runtime.
+    echo To fix: reinstall Python from python.org with "tcl/tk and IDLE" checked,
+    echo or set PYTHON_EXE to an interpreter that has tkinter.
+) else (
+    echo [OK] All required modules import correctly
+)
 
 REM Clean previous builds
 echo.
@@ -53,7 +149,7 @@ echo Building CLI executable (pii-remover-cli.exe)...
 echo ====================================================================
 echo.
 
-pyinstaller ^
+%PYTHON_CMD% -m PyInstaller ^
     --onefile ^
     --windowed ^
     --name pii-remover-cli ^
@@ -84,7 +180,7 @@ echo Building GUI executable (PIIRemover.exe)...
 echo ====================================================================
 echo.
 
-pyinstaller ^
+%PYTHON_CMD% -m PyInstaller ^
     --onefile ^
     --windowed ^
     --name PIIRemover ^

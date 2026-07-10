@@ -285,7 +285,7 @@ class PIIDetector:
                     text = pytesseract.image_to_string(
                         image,
                         lang=lang,
-                        config='--psm 6 --oem 3 --quiet'  # Add --quiet flag
+                        config='--psm 6 --oem 3'
                     )
 
             if debug:
