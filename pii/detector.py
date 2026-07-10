@@ -1,8 +1,28 @@
 """PII detection module for identifying sensitive information."""
 
 import re
-from typing import List, Dict, Tuple, Set
+import os
+import sys
+import subprocess
+import contextlib
+import io
+from typing import List, Dict, Tuple, Set, Optional
 from enum import Enum
+from pathlib import Path
+
+try:
+    from PIL import Image
+    import pytesseract
+    HAS_OCR = True
+except ImportError:
+    HAS_OCR = False
+
+# Windows-specific flag to hide console windows
+CREATE_NO_WINDOW = 0x08000000 if sys.platform == 'win32' else 0
+
+# Suppress Tesseract/pytesseract warnings
+os.environ['TESSDATA_PREFIX'] = os.environ.get('TESSDATA_PREFIX', '')
+os.environ['PYTESSERACT_TIMEOUT'] = '60'
 
 
 class PIIType(Enum):
@@ -16,27 +36,47 @@ class PIIType(Enum):
     NAME = "name"
     ADDRESS = "address"
     PASSPORT = "passport"
+    HEBREW_ID = "hebrew_id"
+    RUSSIAN_ID = "russian_id"
+    BANK_ACCOUNT = "bank_account"
     CUSTOM = "custom"
 
 
 class PIIDetector:
-    """Detects personally identifiable information in text."""
+    """Detects personally identifiable information in text using regex and OCR."""
 
     PATTERNS = {
+        # English patterns
         PIIType.EMAIL: r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b',
-        PIIType.PHONE: r'\b(?:\+?1[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})\b',
+        PIIType.PHONE: r'\b(?:\+?1[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})\b|(?:\+?[0-9]{1,3}[-.\s])?(?:\d{2,4}[-.\s]?)?\d{3,4}[-.\s]?\d{3,4}\b',
         PIIType.SSN: r'\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0{4})\d{4}\b',
         PIIType.CREDIT_CARD: r'\b(?:\d{4}[-\s]?){3}\d{4}\b',
         PIIType.IP_ADDRESS: r'\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b',
         PIIType.URL: r'https?://(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&/=]*)',
         PIIType.PASSPORT: r'\b[A-Z]{1,2}\d{6,9}\b',
+        # Hebrew patterns
+        PIIType.HEBREW_ID: r'\b\d{9}\b',  # Israeli ID (9 digits)
+        PIIType.BANK_ACCOUNT: r'\b\d{6,9}[-\s]?\d{1,2}[-\s]?\d{5}\b|\b\d{3,12}\b(?=.*בנק|.*חשבון)',  # Bank account formats
+        # Russian patterns
+        PIIType.RUSSIAN_ID: r'\b(?:\d{2}\s?){3}\s?\d{6}\b|\b\d{10}\b',  # Russian passport/ID
     }
 
-    def __init__(self, custom_patterns: Dict[str, str] = None):
-        """Initialize detector with optional custom patterns."""
+    def __init__(self, custom_patterns: Dict[str, str] = None, enable_ocr: bool = True):
+        """
+        Initialize detector with optional custom patterns.
+        
+        Args:
+            custom_patterns: Custom regex patterns to add
+            enable_ocr: Enable OCR for image files (requires Tesseract installation)
+        """
         self.patterns = self.PATTERNS.copy()
         if custom_patterns:
             self.patterns.update(custom_patterns)
+        self.enable_ocr = enable_ocr and HAS_OCR
+        
+        # Configure Tesseract path if needed
+        if self.enable_ocr:
+            self._configure_tesseract()
 
     def detect(self, text: str, pii_types: Set[PIIType] = None) -> Dict[PIIType, List[Dict]]:
         """
@@ -83,3 +123,145 @@ class PIIDetector:
         """Get count of each PII type found."""
         detections = self.detect(text)
         return {pii_type.value: len(findings) for pii_type, findings in detections.items()}
+
+    def _configure_tesseract(self) -> None:
+        """Configure Tesseract path from bundled location or environment (silent mode)."""
+        if not HAS_OCR:
+            return
+
+        tesseract_path = None
+
+        # Priority 1: Use bundled Tesseract (relative to project root)
+        bundled_path = Path(__file__).parent.parent / "tesseract" / "tesseract.exe"
+        if bundled_path.exists():
+            tesseract_path = str(bundled_path)
+            # Set tessdata prefix for bundled installation
+            tessdata_prefix = Path(__file__).parent.parent / "tesseract" / "tessdata"
+            if tessdata_prefix.exists():
+                os.environ['TESSDATA_PREFIX'] = str(tessdata_prefix)
+
+        # Priority 2: Check environment variable
+        if not tesseract_path:
+            env_path = os.getenv('TESSERACT_PATH')
+            if env_path and Path(env_path).exists():
+                tesseract_path = env_path
+
+        # Priority 3: Common Windows installation paths
+        if not tesseract_path:
+            common_paths = [
+                r'C:\Program Files\Tesseract-OCR\tesseract.exe',
+                r'C:\Program Files (x86)\Tesseract-OCR\tesseract.exe',
+            ]
+            for path in common_paths:
+                if Path(path).exists():
+                    tesseract_path = path
+                    # Set tessdata prefix for standard Windows installation
+                    tessdata = Path(path).parent / "tessdata"
+                    if tessdata.exists():
+                        os.environ['TESSDATA_PREFIX'] = str(tessdata)
+                    break
+
+        # Configure pytesseract with silent flags
+        if tesseract_path:
+            pytesseract.pytesseract.pytesseract_cmd = tesseract_path
+
+        # Environment variables to suppress warnings and logs
+        os.environ['PYTHONWARNINGS'] = 'ignore'
+        os.environ['PYTESSERACT_TIMEOUT'] = '60'
+
+    def extract_text_from_image(self, image_path: str, languages: List[str] = None) -> str:
+        """
+        Extract text from image using Tesseract OCR (silently, no console windows).
+
+        Args:
+            image_path: Path to image file
+            languages: List of language codes (e.g., ['eng', 'heb', 'rus'])
+
+        Returns:
+            Extracted text from image
+        """
+        if not self.enable_ocr:
+            raise RuntimeError("OCR is not enabled. Install pytesseract and tesseract-ocr.")
+
+        if not Path(image_path).exists():
+            raise FileNotFoundError(f"Image file not found: {image_path}")
+
+        try:
+            image = Image.open(image_path)
+            lang = '+'.join(languages) if languages else 'eng+heb+rus'
+
+            # Suppress all stderr and stdout from tesseract/pytesseract
+            with contextlib.redirect_stderr(io.StringIO()), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                import warnings
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    text = pytesseract.image_to_string(
+                        image,
+                        lang=lang,
+                        config='--psm 6 --oem 3 --quiet'  # Add --quiet flag
+                    )
+            return text
+        except Exception as e:
+            raise RuntimeError(f"OCR processing failed: {e}")
+
+    def detect_in_image(self, image_path: str, languages: List[str] = None, 
+                       pii_types: Set[PIIType] = None) -> Dict[PIIType, List[Dict]]:
+        """
+        Detect PII in image file.
+        
+        Args:
+            image_path: Path to image file
+            languages: List of language codes
+            pii_types: Specific PII types to detect
+            
+        Returns:
+            Dict mapping PII types to list of findings
+        """
+        text = self.extract_text_from_image(image_path, languages)
+        return self.detect(text, pii_types)
+
+    def _run_tesseract_silent(self, args: List[str]) -> str:
+        """Run tesseract subprocess silently without showing console windows or output."""
+        try:
+            tesseract_cmd = pytesseract.pytesseract.pytesseract_cmd or 'tesseract'
+            result = subprocess.run(
+                [tesseract_cmd] + args,
+                capture_output=True,
+                text=True,
+                creationflags=CREATE_NO_WINDOW,
+                timeout=10,
+                stderr=subprocess.DEVNULL,
+                stdout=subprocess.PIPE
+            )
+            return result.stdout
+        except Exception:
+            return ""
+
+    def supports_hebrew(self) -> bool:
+        """Check if Hebrew language support is available (silently)."""
+        if not self.enable_ocr:
+            return False
+        try:
+            output = self._run_tesseract_silent(['--list-langs'])
+            if 'heb' in output:
+                return True
+            # Fallback: check for bundled tessdata file
+            bundled_path = Path(__file__).parent.parent / "tesseract" / "tessdata" / "heb.traineddata"
+            return bundled_path.exists()
+        except Exception:
+            return False
+
+    def supports_russian(self) -> bool:
+        """Check if Russian language support is available (silently)."""
+        if not self.enable_ocr:
+            return False
+        try:
+            output = self._run_tesseract_silent(['--list-langs'])
+            if 'rus' in output:
+                return True
+            # Fallback: check for bundled tessdata file
+            bundled_path = Path(__file__).parent.parent / "tesseract" / "tessdata" / "rus.traineddata"
+            return bundled_path.exists()
+        except Exception:
+            return False
