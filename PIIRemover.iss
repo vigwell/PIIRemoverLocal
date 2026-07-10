@@ -48,7 +48,7 @@ Source: "dist\tesseract\*"; DestDir: "{app}\tesseract"; Flags: ignoreversion rec
 ; Copy documentation
 Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "guides\QUICKSTART_EXE.md"; DestDir: "{app}\docs"; DestName: "QuickStart.md"; Flags: ignoreversion
+Source: "guides\QUICK_START.md"; DestDir: "{app}\docs"; DestName: "QuickStart.md"; Flags: ignoreversion
 Source: "guides\USAGE_EXAMPLES.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "guides\MULTILINGUAL_GUIDE.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "deployment\DEPLOYMENT_READY.md"; DestDir: "{app}\docs"; DestName: "Features.md"; Flags: ignoreversion

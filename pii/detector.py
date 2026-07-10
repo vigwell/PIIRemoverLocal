@@ -131,12 +131,15 @@ class PIIDetector:
 
         tesseract_path = None
 
-        # Priority 1: Use bundled Tesseract (relative to project root)
-        bundled_path = Path(__file__).parent.parent / "tesseract" / "tesseract.exe"
+        # Priority 1: Use bundled Tesseract (check both PyInstaller and dev locations)
+        # When running as PyInstaller exe, use sys._MEIPASS
+        base_path = Path(getattr(sys, '_MEIPASS', Path(__file__).parent.parent))
+        bundled_path = base_path / "tesseract" / "tesseract.exe"
+
         if bundled_path.exists():
             tesseract_path = str(bundled_path)
             # Set tessdata prefix for bundled installation
-            tessdata_prefix = Path(__file__).parent.parent / "tesseract" / "tessdata"
+            tessdata_prefix = base_path / "tesseract" / "tessdata"
             if tessdata_prefix.exists():
                 os.environ['TESSDATA_PREFIX'] = str(tessdata_prefix)
 
