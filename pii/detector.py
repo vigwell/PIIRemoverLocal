@@ -127,14 +127,23 @@ class PIIDetector:
     def _configure_tesseract(self) -> None:
         """Configure Tesseract path from bundled location or environment (silent mode)."""
         if not HAS_OCR:
+            print("[DEBUG] OCR not available (PIL/pytesseract not installed)")
             return
 
         tesseract_path = None
+        debug = os.getenv('TESSERACT_DEBUG', '').lower() == 'true'
 
         # Priority 1: Use bundled Tesseract (check both PyInstaller and dev locations)
         # When running as PyInstaller exe, use sys._MEIPASS
+        is_bundled = hasattr(sys, '_MEIPASS')
         base_path = Path(getattr(sys, '_MEIPASS', Path(__file__).parent.parent))
         bundled_path = base_path / "tesseract" / "tesseract.exe"
+
+        if debug:
+            print(f"[DEBUG] Running bundled: {is_bundled}")
+            print(f"[DEBUG] Base path: {base_path}")
+            print(f"[DEBUG] Bundled exe path: {bundled_path}")
+            print(f"[DEBUG] Bundled path exists: {bundled_path.exists()}")
 
         if bundled_path.exists():
             tesseract_path = str(bundled_path)
@@ -142,6 +151,9 @@ class PIIDetector:
             tessdata_prefix = base_path / "tesseract" / "tessdata"
             if tessdata_prefix.exists():
                 os.environ['TESSDATA_PREFIX'] = str(tessdata_prefix)
+                if debug:
+                    print(f"[DEBUG] Using bundled Tesseract: {tesseract_path}")
+                    print(f"[DEBUG] TESSDATA_PREFIX: {tessdata_prefix}")
 
         # Priority 2: Check environment variable
         if not tesseract_path:
@@ -183,6 +195,8 @@ class PIIDetector:
         Returns:
             Extracted text from image
         """
+        debug = os.getenv('TESSERACT_DEBUG', '').lower() == 'true'
+
         if not self.enable_ocr:
             raise RuntimeError("OCR is not enabled. Install pytesseract and tesseract-ocr.")
 
@@ -190,8 +204,17 @@ class PIIDetector:
             raise FileNotFoundError(f"Image file not found: {image_path}")
 
         try:
+            if debug:
+                print(f"[DEBUG] Opening image: {image_path}")
+                print(f"[DEBUG] Tesseract cmd: {pytesseract.pytesseract.pytesseract_cmd}")
+                print(f"[DEBUG] TESSDATA_PREFIX: {os.environ.get('TESSDATA_PREFIX', 'NOT SET')}")
+
             image = Image.open(image_path)
             lang = '+'.join(languages) if languages else 'eng+heb+rus'
+
+            if debug:
+                print(f"[DEBUG] Languages: {lang}")
+                print(f"[DEBUG] Starting OCR...")
 
             # Suppress all stderr and stdout from tesseract/pytesseract
             with contextlib.redirect_stderr(io.StringIO()), \
@@ -204,8 +227,16 @@ class PIIDetector:
                         lang=lang,
                         config='--psm 6 --oem 3 --quiet'  # Add --quiet flag
                     )
+
+            if debug:
+                print(f"[DEBUG] OCR completed, extracted {len(text)} characters")
+
             return text
         except Exception as e:
+            if debug:
+                print(f"[DEBUG] OCR ERROR: {e}")
+                import traceback
+                traceback.print_exc()
             raise RuntimeError(f"OCR processing failed: {e}")
 
     def detect_in_image(self, image_path: str, languages: List[str] = None, 
